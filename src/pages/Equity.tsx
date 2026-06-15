@@ -1,18 +1,33 @@
 import { useState, useMemo } from 'react';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
-import { Users, TrendingUp, Building2, UserCog, Award } from 'lucide-react';
+import { Users, TrendingUp, Building2, UserCog, Award, History, ChevronDown, ChevronUp } from 'lucide-react';
 import { useInvestmentStore } from '@/store/useInvestmentStore';
 import { useProjectStore } from '@/store/useProjectStore';
 import { cn } from '@/lib/utils';
+import { format } from 'date-fns';
 
 const Equity = () => {
   const [selectedProjectId, setSelectedProjectId] = useState('proj-1');
+  const [expandedShareholder, setExpandedShareholder] = useState<string | null>(null);
   const projects = useProjectStore(state => state.projects);
   const allShareholders = useInvestmentStore(state => state.shareholders);
+  const allInvestments = useInvestmentStore(state => state.investments);
+  const equityChangeRecords = useInvestmentStore(state => state.equityChangeRecords);
+  const getEquityChangesByProject = useInvestmentStore(state => state.getEquityChangesByProject);
   
   const shareholders = useMemo(() => {
     return allShareholders.filter(s => s.projectId === selectedProjectId);
   }, [allShareholders, selectedProjectId]);
+
+  const equityChanges = useMemo(() => {
+    return getEquityChangesByProject(selectedProjectId);
+  }, [getEquityChangesByProject, selectedProjectId]);
+
+  const getInvestmentsByShareholder = (userId: string) => {
+    return allInvestments.filter(
+      inv => inv.projectId === selectedProjectId && inv.investorId === userId && inv.status === 'completed'
+    );
+  };
 
   const selectedProject = projects.find(p => p.id === selectedProjectId);
 
@@ -175,6 +190,7 @@ const Equity = () => {
       <div className="bg-white rounded-2xl border border-slate-100 shadow-soft overflow-hidden">
         <div className="p-6 border-b border-slate-100">
           <h2 className="text-lg font-semibold text-slate-800">股东名册</h2>
+          <p className="text-sm text-slate-500 mt-1">点击投资人可查看多笔投资记录</p>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full">
@@ -193,66 +209,175 @@ const Equity = () => {
                   比例
                 </th>
                 <th className="text-right px-6 py-3 text-xs font-medium text-slate-500 uppercase">
-                  投资额
+                  累计投资额
                 </th>
+                <th className="text-right px-6 py-3 text-xs font-medium text-slate-500 uppercase"></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {shareholders.map((shareholder, index) => (
-                <tr key={shareholder.id} className="hover:bg-slate-50">
-                  <td className="px-6 py-4">
-                    <div className="flex items-center gap-3">
-                      {shareholder.userAvatar ? (
-                        <img
-                          src={shareholder.userAvatar}
-                          alt={shareholder.userName}
-                          className="w-10 h-10 rounded-xl object-cover"
-                        />
-                      ) : (
-                        <div className="w-10 h-10 rounded-xl bg-slate-200 flex items-center justify-center">
-                          <Users className="w-5 h-5 text-slate-400" />
+              {shareholders.map((shareholder, index) => {
+                const investments = getInvestmentsByShareholder(shareholder.userId);
+                const isExpanded = expandedShareholder === shareholder.id;
+                const hasMultiple = investments.length > 1;
+                return (
+                  <>
+                    <tr key={shareholder.id} className="hover:bg-slate-50">
+                      <td className="px-6 py-4">
+                        <div className="flex items-center gap-3">
+                          {shareholder.userAvatar ? (
+                            <img
+                              src={shareholder.userAvatar}
+                              alt={shareholder.userName}
+                              className="w-10 h-10 rounded-xl object-cover"
+                            />
+                          ) : (
+                            <div className="w-10 h-10 rounded-xl bg-slate-200 flex items-center justify-center">
+                              <Users className="w-5 h-5 text-slate-400" />
+                            </div>
+                          )}
+                          <div>
+                            <p className="font-medium text-slate-800">{shareholder.userName}</p>
+                            {hasMultiple && (
+                              <p className="text-xs text-slate-500">{investments.length} 笔投资</p>
+                            )}
+                          </div>
                         </div>
-                      )}
-                      <div>
-                        <p className="font-medium text-slate-800">{shareholder.userName}</p>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="px-6 py-4">
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-slate-100 text-slate-600 text-xs rounded-full">
-                      {getTypeIcon(shareholder.type)}
-                      {getTypeLabel(shareholder.type)}
-                    </span>
-                  </td>
-                  <td className="px-6 py-4 text-right font-medium text-slate-700">
-                    {shareholder.shares.toLocaleString()}
-                  </td>
-                  <td className="px-6 py-4 text-right">
-                    <div className="flex items-center justify-end gap-2">
-                      <div className="w-20 h-2 bg-slate-100 rounded-full overflow-hidden">
-                        <div
-                          className="h-full rounded-full"
-                          style={{
-                            width: `${shareholder.percentage}%`,
-                            backgroundColor: COLORS[index % COLORS.length],
-                          }}
-                        />
-                      </div>
-                      <span className="text-sm font-medium text-slate-700 min-w-[50px]">
-                        {shareholder.percentage}%
-                      </span>
-                    </div>
-                  </td>
-                  <td className="px-6 py-4 text-right text-slate-600">
-                    {shareholder.investmentAmount
-                      ? `${shareholder.investmentAmount}万`
-                      : '-'}
-                  </td>
-                </tr>
-              ))}
+                      </td>
+                      <td className="px-6 py-4">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-slate-100 text-slate-600 text-xs rounded-full">
+                          {getTypeIcon(shareholder.type)}
+                          {getTypeLabel(shareholder.type)}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 text-right font-medium text-slate-700">
+                        {shareholder.shares.toLocaleString()}
+                      </td>
+                      <td className="px-6 py-4 text-right">
+                        <div className="flex items-center justify-end gap-2">
+                          <div className="w-20 h-2 bg-slate-100 rounded-full overflow-hidden">
+                            <div
+                              className="h-full rounded-full"
+                              style={{
+                                width: `${shareholder.percentage}%`,
+                                backgroundColor: COLORS[index % COLORS.length],
+                              }}
+                            />
+                          </div>
+                          <span className="text-sm font-medium text-slate-700 min-w-[50px]">
+                            {shareholder.percentage}%
+                          </span>
+                        </div>
+                      </td>
+                      <td className="px-6 py-4 text-right text-slate-600">
+                        {shareholder.investmentAmount
+                          ? `${shareholder.investmentAmount}万`
+                          : '-'}
+                      </td>
+                      <td className="px-6 py-4 text-right">
+                        {hasMultiple && (
+                          <button
+                            onClick={() => setExpandedShareholder(isExpanded ? null : shareholder.id)}
+                            className="p-1.5 hover:bg-slate-100 rounded-lg transition-colors"
+                          >
+                            {isExpanded ? (
+                              <ChevronUp className="w-4 h-4 text-slate-500" />
+                            ) : (
+                              <ChevronDown className="w-4 h-4 text-slate-500" />
+                            )}
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                    {isExpanded && investments.length > 0 && (
+                      <tr className="bg-slate-50/60">
+                        <td colSpan={6} className="px-12 py-4">
+                          <div className="space-y-3">
+                            <p className="text-xs font-medium text-slate-500 uppercase">投资明细</p>
+                            {investments.map(inv => (
+                              <div key={inv.id} className="flex items-center justify-between bg-white rounded-lg px-4 py-3 border border-slate-100">
+                                <div className="flex items-center gap-3">
+                                  <div className="w-8 h-8 rounded-lg bg-primary-50 flex items-center justify-center">
+                                    <TrendingUp className="w-4 h-4 text-primary-600" />
+                                  </div>
+                                  <div>
+                                    <p className="text-sm font-medium text-slate-800">{inv.amount} 万元</p>
+                                    <p className="text-xs text-slate-500">
+                                      股权 {inv.equity}%
+                                      {inv.contract?.signedAt && ` · 签署于 ${format(new Date(inv.contract.signedAt), 'yyyy-MM-dd')}`}
+                                    </p>
+                                  </div>
+                                </div>
+                                <span className="text-xs text-emerald-600 font-medium bg-emerald-50 px-2.5 py-1 rounded-full">
+                                  已完成
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                  </>
+                );
+              })}
             </tbody>
           </table>
         </div>
+      </div>
+
+      <div className="bg-white rounded-2xl border border-slate-100 shadow-soft overflow-hidden">
+        <div className="p-6 border-b border-slate-100 flex items-center gap-2">
+          <History className="w-5 h-5 text-slate-500" />
+          <h2 className="text-lg font-semibold text-slate-800">股权变更记录</h2>
+        </div>
+        {equityChanges.length > 0 ? (
+          <div className="divide-y divide-slate-100">
+            {equityChanges.map(record => (
+              <div key={record.id} className="p-6 hover:bg-slate-50 transition-colors">
+                <div className="flex items-start justify-between">
+                  <div className="flex items-start gap-4">
+                    <div className="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center flex-shrink-0">
+                      <TrendingUp className="w-5 h-5 text-emerald-600" />
+                    </div>
+                    <div>
+                      <p className="font-medium text-slate-800">{record.description}</p>
+                      <p className="text-sm text-slate-500 mt-1">
+                        {record.userName}
+                        {record.beforePercentage !== undefined && record.afterPercentage !== undefined && (
+                          <span className="ml-2">
+                            · 股权比例 {record.beforePercentage}% → <span className="text-primary-600 font-medium">{record.afterPercentage}%</span>
+                          </span>
+                        )}
+                        {record.beforeShares !== undefined && record.afterShares !== undefined && (
+                          <span className="ml-2">
+                            · 持股数 {record.beforeShares.toLocaleString()} → <span className="text-primary-600 font-medium">{record.afterShares.toLocaleString()}</span>
+                          </span>
+                        )}
+                        {record.investmentAmount && (
+                          <span className="ml-2">
+                            · 投资金额 <span className="text-emerald-600 font-medium">{record.investmentAmount}万</span>
+                          </span>
+                        )}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-sm font-medium text-slate-700">
+                      {format(new Date(record.changedAt), 'yyyy-MM-dd')}
+                    </p>
+                    <p className="text-xs text-slate-400 mt-1">
+                      {format(new Date(record.changedAt), 'HH:mm')}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="p-12 text-center text-slate-400">
+            <History className="w-12 h-12 mx-auto mb-3 opacity-40" />
+            <p>暂无股权变更记录</p>
+          </div>
+        )}
       </div>
     </div>
   );

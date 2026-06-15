@@ -17,6 +17,7 @@ interface ProjectState {
   getHotProjects: (limit?: number) => Project[];
   getProjectsByFounder: (founderId: string) => Project[];
   updateMilestoneStatus: (milestoneId: string, status: Milestone['status'], evidence?: string) => void;
+  addFunding: (projectId: string, amount: number, investorId?: string) => void;
 }
 
 export const useProjectStore = create<ProjectState>((set, get) => ({
@@ -113,6 +114,22 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
             }
           : m
       ),
+    }));
+  },
+
+  addFunding: (projectId: string, amount: number, investorId?: string) => {
+    set(state => ({
+      projects: state.projects.map(p => {
+        if (p.id !== projectId) return p;
+        const newInvestorIds = investorId && !p.investorIds.includes(investorId)
+          ? [...p.investorIds, investorId]
+          : p.investorIds;
+        return {
+          ...p,
+          fundingRaised: p.fundingRaised + amount,
+          investorIds: newInvestorIds,
+        };
+      }),
     }));
   },
 }));

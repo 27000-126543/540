@@ -13,17 +13,20 @@ import {
   Users,
   FileText,
   ThumbsUp,
+  Package,
+  AlertCircle,
 } from 'lucide-react';
 import { useUserStore } from '@/store/useUserStore';
 import { useCommunityStore } from '@/store/useCommunityStore';
 import { cn } from '@/lib/utils';
 
 const Points = () => {
-  const [activeTab, setActiveTab] = useState<'tasks' | 'exchange' | 'records'>('tasks');
+  const [activeTab, setActiveTab] = useState<'tasks' | 'exchange' | 'exchange_records' | 'points_records'>('tasks');
   
   const currentUser = useUserStore(state => state.currentUser);
   const allPointRecords = useUserStore(state => state.pointRecords);
   const allExchangeItems = useCommunityStore(state => state.exchangeItems);
+  const allExchangeRecords = useCommunityStore(state => state.exchangeRecords);
   const exchangeItem = useCommunityStore(state => state.exchangeItem);
   
   const exchangeItems = useMemo(() => allExchangeItems, [allExchangeItems]);
@@ -32,6 +35,13 @@ const Points = () => {
     if (!currentUser) return [];
     return allPointRecords.filter(r => r.userId === currentUser.id);
   }, [allPointRecords, currentUser]);
+
+  const myExchangeRecords = useMemo(() => {
+    if (!currentUser) return [];
+    return allExchangeRecords.filter(r => r.userId === currentUser.id).sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
+  }, [allExchangeRecords, currentUser]);
 
   const totalEarned = useMemo(() => {
     return pointRecords.filter(r => r.type === 'earn').reduce((sum, r) => sum + r.points, 0);
@@ -131,7 +141,8 @@ const Points = () => {
           {[
             { id: 'tasks', label: '任务中心', icon: Trophy },
             { id: 'exchange', label: '积分兑换', icon: Gift },
-            { id: 'records', label: '积分明细', icon: Clock },
+            { id: 'exchange_records', label: '兑换记录', icon: Package },
+            { id: 'points_records', label: '积分明细', icon: Clock },
           ].map(tab => {
             const Icon = tab.icon;
             return (
@@ -302,7 +313,56 @@ const Points = () => {
             </div>
           )}
 
-          {activeTab === 'records' && (
+          {activeTab === 'exchange_records' && (
+            <div className="space-y-3">
+              {myExchangeRecords.length > 0 ? (
+                myExchangeRecords.map(record => (
+                  <div
+                    key={record.id}
+                    className="flex items-center justify-between p-4 bg-slate-50 rounded-xl"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="p-2 rounded-lg bg-amber-100 text-amber-600">
+                        <Package className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <p className="font-medium text-slate-800">{record.itemName}</p>
+                        <p className="text-xs text-slate-500">
+                          兑换于 {record.createdAt}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <span className="font-bold text-rose-600">-{record.points}</span>
+                      <div className={cn(
+                        'inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full text-xs font-medium',
+                        record.status === 'pending' ? 'bg-amber-50 text-amber-700' :
+                        record.status === 'approved' ? 'bg-blue-50 text-blue-700' :
+                        'bg-emerald-50 text-emerald-700'
+                      )}>
+                        {record.status === 'pending' && <><AlertCircle className="w-3 h-3" /> 待审核</>}
+                        {record.status === 'approved' && <><CheckCircle2 className="w-3 h-3" /> 已通过</>}
+                        {record.status === 'completed' && <><CheckCircle2 className="w-3 h-3" /> 已完成</>}
+                      </div>
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <div className="text-center py-12 text-slate-400">
+                  <Package className="w-12 h-12 mx-auto mb-3 opacity-50" />
+                  <p>暂无兑换记录</p>
+                  <button
+                    onClick={() => setActiveTab('exchange')}
+                    className="mt-4 text-sm text-amber-600 font-medium hover:text-amber-700"
+                  >
+                    去积分兑换看看 →
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {activeTab === 'points_records' && (
             <div className="space-y-3">
               {pointRecords.length > 0 ? (
                 pointRecords.map(record => (

@@ -156,7 +156,27 @@ export interface Contract {
   terms: string;
   founderSigned: boolean;
   investorSigned: boolean;
+  founderSignedAt?: string;
+  investorSignedAt?: string;
   signedAt?: string;
+}
+
+export type EquityChangeType = 'invest' | 'transfer' | 'option' | 'other';
+
+export interface EquityChangeRecord {
+  id: string;
+  projectId: string;
+  type: EquityChangeType;
+  description: string;
+  userId?: string;
+  userName?: string;
+  beforePercentage?: number;
+  afterPercentage?: number;
+  beforeShares?: number;
+  afterShares?: number;
+  investmentId?: string;
+  investmentAmount?: number;
+  changedAt: string;
 }
 
 export interface Investment {

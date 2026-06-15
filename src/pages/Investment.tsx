@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useInvestmentStore } from '@/store/useInvestmentStore';
 import { useUserStore } from '@/store/useUserStore';
+import { useProjectStore } from '@/store/useProjectStore';
 import { INVESTMENT_STATUS_LABELS, InvestmentStatus, DDTaskStatus } from '@/types';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
@@ -31,6 +32,7 @@ const Investment = () => {
   const allUsers = useUserStore(state => state.users);
   const currentUser = useUserStore(state => state.currentUser);
   const setCurrentUser = useUserStore(state => state.setCurrentUser);
+  const allProjects = useProjectStore(state => state.projects);
 
   const [selectedInvestment, setSelectedInvestment] = useState(allInvestments[0]?.id || '');
   const [submittingTask, setSubmittingTask] = useState<string | null>(null);
@@ -42,6 +44,21 @@ const Investment = () => {
     investments.find(i => i.id === selectedInvestment), 
     [investments, selectedInvestment]
   );
+
+  const project = useMemo(() => 
+    allProjects.find(p => p.id === investment?.projectId),
+    [allProjects, investment]
+  );
+
+  const canSignAsFounder = useMemo(() => {
+    if (!currentUser || !investment || !project) return false;
+    return currentUser.role === 'founder' && currentUser.id === project.founderId;
+  }, [currentUser, investment, project]);
+
+  const canSignAsInvestor = useMemo(() => {
+    if (!currentUser || !investment) return false;
+    return currentUser.role === 'investor' && currentUser.id === investment.investorId;
+  }, [currentUser, investment]);
 
   const steps = [
     { id: 'intent', label: '投资意向', icon: FileText },
@@ -470,9 +487,23 @@ const Investment = () => {
                   </div>
                 )}
 
-                {investment.status === 'contract' && investment.contract && (
+                {(investment.status === 'contract' || investment.status === 'completed') && investment.contract && (
                   <div className="space-y-6">
-                    <h3 className="text-lg font-semibold text-slate-800">电子投资合同</h3>
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-lg font-semibold text-slate-800">电子投资合同</h3>
+                      <span className={cn(
+                        'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium',
+                        investment.contract.founderSigned && investment.contract.investorSigned
+                          ? 'bg-emerald-50 text-emerald-700'
+                          : 'bg-amber-50 text-amber-700'
+                      )}>
+                        {investment.contract.founderSigned && investment.contract.investorSigned ? (
+                          <><CheckCircle2 className="w-4 h-4" /> 合同已生效</>
+                        ) : (
+                          <><Clock className="w-4 h-4" /> 等待签署中</>
+                        )}
+                      </span>
+                    </div>
                     
                     <div className="p-6 bg-slate-50 rounded-xl border border-slate-200">
                       <div className="text-center mb-6">
@@ -480,6 +511,11 @@ const Investment = () => {
                         <p className="text-sm text-slate-500 mt-1">
                           {investment.projectName} 项目投资协议
                         </p>
+                        {investment.contract.signedAt && (
+                          <p className="text-xs text-slate-400 mt-2">
+                            生效时间：{format(new Date(investment.contract.signedAt), 'yyyy年MM月dd日 HH:mm')}
+                          </p>
+                        )}
                       </div>
 
                       <div className="space-y-4 text-sm text-slate-600">
@@ -509,73 +545,90 @@ const Investment = () => {
                       <div className="grid grid-cols-2 gap-8 mt-8">
                         <div className="text-center">
                           <div className={cn(
-                            'h-20 border-2 border-dashed rounded-xl flex items-center justify-center mb-2',
+                            'h-24 border-2 border-dashed rounded-xl flex flex-col items-center justify-center mb-2',
                             investment.contract.founderSigned ? 'border-emerald-300 bg-emerald-50' : 'border-slate-300'
                           )}>
                             {investment.contract.founderSigned ? (
                               <div className="text-emerald-600">
                                 <Check className="w-8 h-8 mx-auto" />
-                                <p className="text-xs mt-1">已签署</p>
+                                <p className="text-xs mt-1 font-medium">已签署</p>
                               </div>
                             ) : (
                               <span className="text-slate-400 text-sm">创始人签名</span>
                             )}
                           </div>
-                          <p className="text-sm text-slate-500">创始人</p>
+                          <p className="text-sm font-medium text-slate-700">创始人</p>
+                          {(investment.contract.founderSignedAt || investment.contract.signedAt) && investment.contract.founderSigned && (
+                            <p className="text-xs text-slate-500 mt-1">
+                              签署于 {format(new Date(investment.contract.founderSignedAt || investment.contract.signedAt!), 'yyyy-MM-dd HH:mm')}
+                            </p>
+                          )}
+                          {!investment.contract.founderSigned && (
+                            <p className="text-xs text-amber-600 mt-1">等待创始人签署</p>
+                          )}
                         </div>
                         <div className="text-center">
                           <div className={cn(
-                            'h-20 border-2 border-dashed rounded-xl flex items-center justify-center mb-2',
+                            'h-24 border-2 border-dashed rounded-xl flex flex-col items-center justify-center mb-2',
                             investment.contract.investorSigned ? 'border-emerald-300 bg-emerald-50' : 'border-slate-300'
                           )}>
                             {investment.contract.investorSigned ? (
                               <div className="text-emerald-600">
                                 <Check className="w-8 h-8 mx-auto" />
-                                <p className="text-xs mt-1">已签署</p>
+                                <p className="text-xs mt-1 font-medium">已签署</p>
                               </div>
                             ) : (
                               <span className="text-slate-400 text-sm">投资人签名</span>
                             )}
                           </div>
-                          <p className="text-sm text-slate-500">投资人</p>
+                          <p className="text-sm font-medium text-slate-700">投资人 · {investment.investorName}</p>
+                          {(investment.contract.investorSignedAt || investment.contract.signedAt) && investment.contract.investorSigned && (
+                            <p className="text-xs text-slate-500 mt-1">
+                              签署于 {format(new Date(investment.contract.investorSignedAt || investment.contract.signedAt!), 'yyyy-MM-dd HH:mm')}
+                            </p>
+                          )}
+                          {!investment.contract.investorSigned && (
+                            <p className="text-xs text-amber-600 mt-1">等待投资人签署</p>
+                          )}
                         </div>
                       </div>
                     </div>
 
-                    <div className="flex justify-end gap-3">
-                      {!investment.contract.founderSigned && currentUser?.role === 'founder' && (
-                        <button
-                          onClick={() => signContract(investment.id, 'founder')}
-                          className="px-6 py-2.5 bg-gradient-to-r from-primary-600 to-primary-500 text-white rounded-xl font-medium hover:shadow-lg hover:shadow-primary-500/25 transition-all"
-                        >
-                          创始人签署
-                        </button>
-                      )}
-                      {!investment.contract.investorSigned && currentUser?.role === 'investor' && (
-                        <button
-                          onClick={() => signContract(investment.id, 'investor')}
-                          className="px-6 py-2.5 bg-gradient-to-r from-emerald-600 to-emerald-500 text-white rounded-xl font-medium hover:shadow-lg hover:shadow-emerald-500/25 transition-all"
-                        >
-                          投资人签署
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                )}
+                    {investment.status === 'contract' && (
+                      <div className="flex justify-end gap-3">
+                        {!investment.contract.founderSigned && canSignAsFounder && (
+                          <button
+                            onClick={() => signContract(investment.id, 'founder')}
+                            className="px-6 py-2.5 bg-gradient-to-r from-primary-600 to-primary-500 text-white rounded-xl font-medium hover:shadow-lg hover:shadow-primary-500/25 transition-all"
+                          >
+                            创始人签署
+                          </button>
+                        )}
+                        {!investment.contract.investorSigned && canSignAsInvestor && (
+                          <button
+                            onClick={() => signContract(investment.id, 'investor')}
+                            className="px-6 py-2.5 bg-gradient-to-r from-emerald-600 to-emerald-500 text-white rounded-xl font-medium hover:shadow-lg hover:shadow-emerald-500/25 transition-all"
+                          >
+                            投资人签署
+                          </button>
+                        )}
+                        {!investment.contract.founderSigned && !canSignAsFounder && currentUser?.role === 'founder' && (
+                          <span className="text-sm text-slate-400 self-center">您不是该项目创始人，无法签署</span>
+                        )}
+                        {!investment.contract.investorSigned && !canSignAsInvestor && currentUser?.role === 'investor' && (
+                          <span className="text-sm text-slate-400 self-center">您不是该笔投资的投资人，无法签署</span>
+                        )}
+                      </div>
+                    )}
 
-                {investment.status === 'completed' && (
-                  <div className="text-center py-12">
-                    <div className="w-20 h-20 bg-emerald-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                      <CheckCircle2 className="w-10 h-10 text-emerald-500" />
-                    </div>
-                    <h3 className="text-xl font-bold text-slate-800">投资已完成</h3>
-                    <p className="text-slate-500 mt-2">
-                      恭喜！{investment.projectName} 项目已成功获得 {investment.amount} 万元投资
-                    </p>
-                    <div className="mt-6 inline-flex items-center gap-2 px-4 py-2 bg-emerald-50 text-emerald-700 rounded-lg">
-                      <Check className="w-4 h-4" />
-                      合同已生效，股权已登记
-                    </div>
+                    {investment.status === 'completed' && (
+                      <div className="flex items-center justify-center gap-3 p-4 bg-emerald-50 rounded-xl">
+                        <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+                        <p className="text-sm text-emerald-700 font-medium">
+                          投资已完成 · 合同已生效 · 股权已登记至股东名册
+                        </p>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>

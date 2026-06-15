@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -73,11 +73,28 @@ const BookRoadshow = () => {
     setConflict(getSlotConflict(d, t));
   };
 
+  useEffect(() => {
+    if (date && startTime) {
+      const newConflict = getSlotConflict(date, startTime);
+      setConflict(newConflict);
+      if (newConflict) {
+        setStartTime('');
+      }
+    }
+  }, [guestId, date, startTime, currentUser, duration]);
+
   const canProceedStep1 = projectId && guestId;
   const canProceedStep2 = date && startTime && !conflict && (locationType === 'online' || location);
 
   const handleSubmit = () => {
     if (!selectedProject || !selectedGuest || !currentUser) return;
+    
+    const finalConflict = getSlotConflict(date, startTime);
+    if (finalConflict) {
+      alert('所选时间双方日程有冲突，请重新选择时间');
+      return;
+    }
+    
     setSubmitting(true);
 
     const [h, m] = startTime.split(':').map(Number);
