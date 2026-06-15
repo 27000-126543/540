@@ -24,7 +24,7 @@ const BookRoadshow = () => {
   const preSelectedProjectId = searchParams.get('projectId');
 
   const bookRoadshow = useRoadshowStore(state => state.bookRoadshow);
-  const checkTimeConflict = useRoadshowStore(state => state.checkTimeConflict);
+  const checkUserTimeConflict = useRoadshowStore(state => state.checkUserTimeConflict);
   const allRoadshows = useRoadshowStore(state => state.roadshows);
 
   const allProjects = useProjectStore(state => state.projects);
@@ -61,13 +61,16 @@ const BookRoadshow = () => {
   const selectedProject = projects.find(p => p.id === projectId);
   const selectedGuest = [...mentors, ...investors].find(u => u.id === guestId);
 
-  const handleCheckConflict = (d: string, t: string) => {
-    if (!d || !t) return;
+  const getSlotConflict = (d: string, t: string) => {
+    if (!d || !t || !currentUser || !guestId) return false;
     const [h, m] = t.split(':').map(Number);
     const start = new Date(`${d}T${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:00`);
     const end = new Date(start.getTime() + duration * 60 * 1000);
-    const hasConflict = checkTimeConflict(start.toISOString(), end.toISOString());
-    setConflict(hasConflict);
+    return checkUserTimeConflict([currentUser.id, guestId], start.toISOString(), end.toISOString());
+  };
+
+  const handleCheckConflict = (d: string, t: string) => {
+    setConflict(getSlotConflict(d, t));
   };
 
   const canProceedStep1 = projectId && guestId;
@@ -278,12 +281,7 @@ const BookRoadshow = () => {
               </label>
               <div className="grid grid-cols-4 md:grid-cols-6 gap-2">
                 {timeSlots.map(t => {
-                  const isConflict = date && t && (() => {
-                    const [h, m] = t.split(':').map(Number);
-                    const start = new Date(`${date}T${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:00`);
-                    const end = new Date(start.getTime() + duration * 60 * 1000);
-                    return checkTimeConflict(start.toISOString(), end.toISOString());
-                  })();
+                  const isConflict = getSlotConflict(date, t);
 
                   return (
                     <button
@@ -307,7 +305,7 @@ const BookRoadshow = () => {
               {conflict && (
                 <div className="mt-3 flex items-center gap-2 text-danger-600 text-sm bg-danger-50 px-4 py-3 rounded-lg">
                   <AlertCircle className="w-4 h-4" />
-                  该时段已有路演安排，请选择其他时间
+                  该时段双方日程有冲突，请选择其他时间
                 </div>
               )}
             </div>

@@ -12,7 +12,9 @@ interface RoadshowState {
   cancelRoadshow: (id: string) => void;
   completeRoadshow: (id: string, hostRating: number, hostComment: string, guestRating: number, guestComment: string) => void;
   checkTimeConflict: (startTime: string, endTime: string, excludeId?: string) => boolean;
+  checkUserTimeConflict: (userIds: string[], startTime: string, endTime: string, excludeId?: string) => boolean;
   getAvailableTimeSlots: (date: string, duration: number) => { start: string; end: string; available: boolean }[];
+  getAvailableTimeSlotsForUsers: (userIds: string[], date: string, duration: number) => { start: string; end: string; available: boolean }[];
 }
 
 export const useRoadshowStore = create<RoadshowState>((set, get) => ({
@@ -89,6 +91,23 @@ export const useRoadshowStore = create<RoadshowState>((set, get) => ({
     });
   },
 
+  checkUserTimeConflict: (userIds: string[], startTime: string, endTime: string, excludeId?: string) => {
+    const start = new Date(startTime).getTime();
+    const end = new Date(endTime).getTime();
+    
+    return get().roadshows.some(r => {
+      if (excludeId && r.id === excludeId) return false;
+      if (r.status === 'cancelled') return false;
+      const userInvolved = userIds.some(uid => r.hostId === uid || r.guestId === uid);
+      if (!userInvolved) return false;
+      
+      const rStart = new Date(r.startTime).getTime();
+      const rEnd = new Date(r.endTime).getTime();
+      
+      return start < rEnd && end > rStart;
+    });
+  },
+
   getAvailableTimeSlots: (date: string, duration: number) => {
     const slots = [];
     const startHour = 9;
@@ -104,6 +123,33 @@ export const useRoadshowStore = create<RoadshowState>((set, get) => ({
         const startStr = start.toISOString();
         const endStr = end.toISOString();
         const available = !get().checkTimeConflict(startStr, endStr);
+        
+        slots.push({
+          start: startStr,
+          end: endStr,
+          available,
+        });
+      }
+    }
+    
+    return slots;
+  },
+
+  getAvailableTimeSlotsForUsers: (userIds: string[], date: string, duration: number) => {
+    const slots = [];
+    const startHour = 9;
+    const endHour = 18;
+    
+    for (let hour = startHour; hour < endHour; hour++) {
+      for (let minute = 0; minute < 60; minute += duration) {
+        const start = new Date(`${date}T${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}:00`);
+        const end = new Date(start.getTime() + duration * 60 * 1000);
+        
+        if (end.getHours() > endHour) break;
+        
+        const startStr = start.toISOString();
+        const endStr = end.toISOString();
+        const available = !get().checkUserTimeConflict(userIds, startStr, endStr);
         
         slots.push({
           start: startStr,
