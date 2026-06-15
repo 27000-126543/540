@@ -92,7 +92,7 @@ export const useUserStore = create<UserState>((set, get) => ({
     const newRecord: PointRecord = {
       id: `pr-${Date.now()}`,
       userId: currentUser.id,
-      points,
+      points: -points,
       type: 'spend',
       reason,
       source,

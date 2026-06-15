@@ -92,7 +92,7 @@ export const useInvestmentStore = create<InvestmentState>((set, get) => ({
         
         const allApproved = updatedTasks.every(t => t.status === 'approved');
         
-        return {
+        const result: any = {
           ...i,
           dueDiligence: {
             ...i.dueDiligence,
@@ -101,6 +101,19 @@ export const useInvestmentStore = create<InvestmentState>((set, get) => ({
           },
           status: allApproved ? 'contract' as InvestmentStatus : i.status,
         };
+        
+        if (allApproved && !i.contract && i.termSheet) {
+          result.contract = {
+            id: `ct-${Date.now()}`,
+            equityRatio: i.termSheet.equity,
+            boardSeats: i.termSheet.boardSeats,
+            terms: `根据投资条款清单，${i.investorName}以${i.amount}万元人民币投资${i.projectName}，获得${i.termSheet.equity}%股权，董事会${i.termSheet.boardSeats}个席位。主要条款包括：${i.termSheet.terms.join('、')}。`,
+            founderSigned: false,
+            investorSigned: false,
+          };
+        }
+        
+        return result;
       }),
     }));
   },
@@ -130,20 +143,28 @@ export const useInvestmentStore = create<InvestmentState>((set, get) => ({
         const bothSigned = updatedContract.founderSigned && updatedContract.investorSigned;
         
         if (bothSigned && !wasBothSigned) {
-          const investor = mockUsers.find(u => u.id === i.investorId);
-          
-          const existingShareholder = newShareholders.find(
+          const existingIdx = newShareholders.findIndex(
             s => s.projectId === i.projectId && s.userId === i.investorId
           );
           
-          if (!existingShareholder && investor) {
+          const newShares = Math.round(i.equity * 10000);
+          
+          if (existingIdx >= 0) {
+            const existing = newShareholders[existingIdx];
+            newShareholders[existingIdx] = {
+              ...existing,
+              shares: existing.shares + newShares,
+              percentage: Number((existing.percentage + i.equity).toFixed(2)),
+              investmentAmount: (existing.investmentAmount || 0) + i.amount,
+            };
+          } else {
             newShareholders.push({
               id: `sh-${Date.now()}`,
               projectId: i.projectId,
               userId: i.investorId,
               userName: i.investorName,
               userAvatar: i.investorAvatar,
-              shares: Math.round(i.equity * 10000),
+              shares: newShares,
               percentage: i.equity,
               type: 'investor',
               investmentAmount: i.amount,

@@ -22,11 +22,24 @@ const Points = () => {
   const [activeTab, setActiveTab] = useState<'tasks' | 'exchange' | 'records'>('tasks');
   
   const currentUser = useUserStore(state => state.currentUser);
-  const pointRecords = useUserStore(state => state.pointRecords);
+  const allPointRecords = useUserStore(state => state.pointRecords);
   const allExchangeItems = useCommunityStore(state => state.exchangeItems);
   const exchangeItem = useCommunityStore(state => state.exchangeItem);
   
   const exchangeItems = useMemo(() => allExchangeItems, [allExchangeItems]);
+
+  const pointRecords = useMemo(() => {
+    if (!currentUser) return [];
+    return allPointRecords.filter(r => r.userId === currentUser.id);
+  }, [allPointRecords, currentUser]);
+
+  const totalEarned = useMemo(() => {
+    return pointRecords.filter(r => r.type === 'earn').reduce((sum, r) => sum + r.points, 0);
+  }, [pointRecords]);
+
+  const totalSpent = useMemo(() => {
+    return Math.abs(pointRecords.filter(r => r.type === 'spend').reduce((sum, r) => sum + r.points, 0));
+  }, [pointRecords]);
 
   const tasks = [
     { id: 1, title: '完善个人资料', points: 100, completed: true, icon: Users },
@@ -96,13 +109,13 @@ const Points = () => {
             <div className="bg-white/15 backdrop-blur-sm rounded-xl px-4 py-3">
               <p className="text-white/70 text-xs">累计获得</p>
               <p className="text-lg font-semibold">
-                {pointRecords.filter(r => r.type === 'earn').reduce((sum, r) => sum + r.points, 0).toLocaleString()}
+                {totalEarned.toLocaleString()}
               </p>
             </div>
             <div className="bg-white/15 backdrop-blur-sm rounded-xl px-4 py-3">
               <p className="text-white/70 text-xs">已使用</p>
               <p className="text-lg font-semibold">
-                {Math.abs(pointRecords.filter(r => r.type === 'spend').reduce((sum, r) => sum + r.points, 0)).toLocaleString()}
+                {totalSpent.toLocaleString()}
               </p>
             </div>
             <div className="bg-white/15 backdrop-blur-sm rounded-xl px-4 py-3">

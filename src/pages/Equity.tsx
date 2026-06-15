@@ -52,20 +52,24 @@ const Equity = () => {
       </div>
 
       <div className="flex flex-wrap gap-2">
-        {projects.filter(p => p.fundingRaised > 0).map(project => (
-          <button
-            key={project.id}
-            onClick={() => setSelectedProjectId(project.id)}
-            className={cn(
-              'px-4 py-2 rounded-xl text-sm font-medium transition-all',
-              selectedProjectId === project.id
-                ? 'bg-primary-500 text-white shadow-md'
-                : 'bg-white text-slate-600 border border-slate-200 hover:border-slate-300'
-            )}
-          >
-            {project.name}
-          </button>
-        ))}
+        {projects.map(project => {
+          const hasShareholders = allShareholders.some(s => s.projectId === project.id);
+          return (
+            <button
+              key={project.id}
+              onClick={() => setSelectedProjectId(project.id)}
+              className={cn(
+                'px-4 py-2 rounded-xl text-sm font-medium transition-all',
+                selectedProjectId === project.id
+                  ? 'bg-primary-500 text-white shadow-md'
+                  : 'bg-white text-slate-600 border border-slate-200 hover:border-slate-300'
+              )}
+            >
+              {project.name}
+              {hasShareholders && <span className="ml-1.5 text-xs opacity-70">· 有股权数据</span>}
+            </button>
+          );
+        })}
       </div>
 
       {selectedProject && (
