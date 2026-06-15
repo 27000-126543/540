@@ -197,11 +197,12 @@ export const useInvestmentStore = create<InvestmentState>((set, get) => ({
         }
         
         if (bothSigned && !wasBothSigned) {
-          const alreadyRecorded = state.equityChangeRecords.some(r => r.investmentId === i.id);
+          const existingRecordIdx = newEquityRecords.findIndex(r => r.investmentId === i.id);
+          const alreadyRecorded = existingRecordIdx >= 0;
+          
+          useProjectStore.getState().addFunding(i.projectId, i.amount, i.investorId);
           
           if (!alreadyRecorded) {
-            useProjectStore.getState().addFunding(i.projectId, i.amount, i.investorId);
-            
             const existingIdx = newShareholders.findIndex(
               s => s.projectId === i.projectId && s.userId === i.investorId
             );
@@ -249,6 +250,11 @@ export const useInvestmentStore = create<InvestmentState>((set, get) => ({
               investmentAmount: i.amount,
               changedAt: now,
             });
+          } else {
+            newEquityRecords[existingRecordIdx] = {
+              ...newEquityRecords[existingRecordIdx],
+              changedAt: now,
+            };
           }
         }
         
